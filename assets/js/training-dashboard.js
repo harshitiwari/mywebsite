@@ -124,6 +124,10 @@
   };
 
   const modeFields = {
+    stairs: [
+      { key: "duration", label: "Duration", placeholder: "min", step: "0.1" },
+      { key: "steps", label: "Steps", placeholder: "steps", step: "1" },
+    ],
     strength: [
       { key: "weight", label: "Weight", placeholder: "lb", step: "0.1" },
       { key: "reps", label: "Reps", placeholder: "reps", step: "1" },
@@ -348,11 +352,13 @@
     const weeklySchedule = structuredClone(baseWeeklySchedule);
     const templatesByPeriod = structuredClone(baseTemplatesByPeriod);
     if (beginner) {
-      const lift = (name, reps = 10) => ({
+      root.classList.add("training-beginner-dashboard");
+      const lift = (name, extra = {}) => ({
         name,
         mode: "strength",
-        sets: 2,
-        reps,
+        sets: 3,
+        reps: 10,
+        ...extra,
       });
       const walk = {
         name: "Post-lift walk",
@@ -360,14 +366,42 @@
         duration: 10,
         sets: 1,
       };
+      const stairReference = profile.stairs_baseline;
+      const stairs = {
+        name: "Stair Machine",
+        mode: "stairs",
+        duration: stairReference?.duration_minutes ?? 10,
+        sets: 1,
+        runDescription: stairReference
+          ? `Recent reference: ${stairReference.duration_minutes} min, ${stairReference.steps} steps, machine speed ${stairReference.speed}. Use a comfortable pace; machine speed scales vary.`
+          : "Comfortable stairs after strength. Record minutes and steps; put the machine speed in the note.",
+        recordedNote: stairReference
+          ? `Machine speed: ${stairReference.speed} (adjust as needed)`
+          : "",
+      };
       templates.legs = {
-        label: "Legs · Machines",
+        label: "Legs",
         exercises: [
-          lift("Leg Press"),
-          lift("Seated Leg Curl"),
+          lift("Leg Press", {
+            sets: 4,
+            warmupFirst: true,
+            baselineKey: "leg_press",
+          }),
           lift("Leg Extension"),
-          lift("Calf Raise", 12),
-          walk,
+          lift("Dumbbell Romanian Deadlift", {
+            baselineKey: "romanian_deadlift",
+            note: "Weight per dumbbell / per hand. Controlled hip hinge.",
+          }),
+          lift("Lying Leg Curl · Hamstrings", {
+            note: "Choose a lying-curl load separately from the seated-curl reference.",
+          }),
+          lift("Glute Kickback", { note: "10–12 reps each side." }),
+          lift("Hip Adductor + Abductor", {
+            sets: 4,
+            baselineKey: "hip_adductor",
+            note: "Sets 1–2: inward / adduction. Sets 3–4: outward / abduction; select that load separately.",
+          }),
+          lift("Calf Raise · Machine"),
         ],
       };
       templates.chest_triceps = {
@@ -376,77 +410,129 @@
           lift("Machine Chest Press"),
           lift("Pec Fly · Machine"),
           lift("Cable Triceps Pushdown"),
-          { ...walk, duration: 15 },
+          lift("Dumbbell Pullover"),
+          {
+            ...walk,
+            name: "Incline Walk",
+            duration: 15,
+            runDescription:
+              "Comfortable incline walk after chest. No stairs today.",
+          },
         ],
       };
       templates.deadlift = {
-        label: "Back · Glutes",
+        label: "Back",
         exercises: [
+          lift("Deadlift", {
+            sets: 4,
+            warmupFirst: true,
+            emptyBarWarmup: true,
+            note: "First set: empty bar and technique practice. Then 3 × 10–12 at a manageable load; no max attempt.",
+          }),
           lift("Lat Pulldown"),
           lift("Seated Row · Machine"),
-          lift("Glute Drive · Machine"),
-          lift("Seated Leg Curl"),
-          walk,
+          lift("Dumbbell Row", {
+            note: "Weight per dumbbell; 10–12 reps each side.",
+          }),
+          lift("Hyperextension", {
+            note: "Start with body weight; add load only with controlled technique.",
+          }),
+          stairs,
         ],
       };
       templates.shoulders_forearms = {
         label: "Shoulders · Arms",
         exercises: [
           lift("Machine Shoulder Press"),
-          lift("Reverse Pec Deck"),
-          lift("Lateral Raise · Machine", 12),
-          lift("Cable Biceps Curl"),
-          { ...walk, duration: 15 },
+          lift("Lateral Raise · Machine"),
+          lift("Cable Upright Row"),
+          lift("Cable Face Pull"),
+          lift("Dumbbell Biceps Curl", {
+            note: "Weight per dumbbell / per hand.",
+          }),
+          lift("Hammer Curl", {
+            note: "Weight per dumbbell / per hand; select a comfortable load.",
+          }),
+          lift("Wrist Curl"),
+          stairs,
+          {
+            ...walk,
+            name: "Normal Walk",
+            runDescription:
+              "Easy flat walk after shoulders and stairs; shorten if tired.",
+          },
         ],
       };
       templates.core = {
-        label: "Core · Optional weekend",
+        label: "Core",
         exercises: [
-          lift("Dead Bug · Each Side", 6),
-          lift("Pallof Press · Each Side", 8),
-          { name: "Plank", mode: "mobility", sets: 2, duration: 0.25 },
-          { ...walk, duration: 20 },
+          lift("Machine Abdominal Crunch"),
+          lift("Chair Leg Raise / Lying Leg Raise", {
+            note: "Use the chair if controlled; otherwise lying leg raises. Body weight is fine.",
+          }),
+          lift("Russian Twist", {
+            note: "10–12 controlled reps each side. Begin unweighted; avoid forcing the lower back.",
+          }),
+          stairs,
+          {
+            ...walk,
+            name: "Incline Walk",
+            duration: 15,
+            runDescription:
+              "Comfortable incline walk; adjust duration after stairs.",
+          },
         ],
       };
       templates.stairs = {
         label: "Stairs",
-        exercises: [
-          { name: "Stair Machine", mode: "cardio", sets: 1, duration: 5 },
-        ],
+        exercises: [stairs],
       };
+      const baselineKeys = {
+        "Leg Extension": "leg_extension",
+        "Glute Kickback": "glute_kickback",
+        "Lat Pulldown": "lat_pulldown",
+        "Machine Shoulder Press": "shoulder_press",
+        "Lateral Raise · Machine": "lateral_raise",
+        "Cable Upright Row": "upright_row",
+        "Cable Face Pull": "face_pull",
+        "Dumbbell Biceps Curl": "biceps_curl",
+      };
+      for (const template of Object.values(templates)) {
+        for (const exercise of template.exercises) {
+          const entry =
+            profile.exercise_baselines?.[
+              exercise.baselineKey || baselineKeys[exercise.name]
+            ];
+          if (entry) {
+            const kg =
+              entry.unit === "lb" ? entry.weight * 0.45359237 : entry.weight;
+            exercise.weights = Array(exercise.sets || 3).fill(kg);
+            if (exercise.warmupFirst)
+              exercise.weights[0] = Math.round(kg * 0.5 * 10) / 10;
+            if (exercise.name === "Hip Adductor + Abductor")
+              exercise.weights = [kg, kg, undefined, undefined];
+          }
+        }
+      }
       weeklySchedule.splice(
         0,
         7,
-        { morning: "walk", evening: "rest" },
+        { morning: "core", evening: "rest" },
         { morning: "walk", evening: "legs" },
         { morning: "walk", evening: "chest_triceps" },
         { morning: "walk", evening: "rest" },
         { morning: "walk", evening: "deadlift" },
         { morning: "walk", evening: "shoulders_forearms" },
-        { morning: "walk", evening: "core" },
+        { morning: "rest", evening: "rest" },
       );
       templatesByPeriod.morning = [
-        "walk",
-        "stretch",
-        "bike",
-        "swim",
-        "stairs",
-        "rest",
-      ];
-      templatesByPeriod.evening = [
         "legs",
         "chest_triceps",
         "deadlift",
         "shoulders_forearms",
         "core",
-        "walk",
-        "stairs",
-        "bike",
-        "swim",
-        "stretch",
-        "rest",
-        "custom",
       ];
+      templatesByPeriod.evening = [...templatesByPeriod.morning];
       root.querySelector("h1").textContent = profile.name
         ? `${profile.name}’s training`
         : "Your training";
@@ -454,10 +540,20 @@
         profile.body_weight_kg || 82,
       );
       root.querySelector("#training-cycle-week").closest("label").hidden = true;
+      root
+        .querySelector("#training-cycle-week")
+        .closest("label").style.display = "none";
+      root.querySelector("#training-period").closest("label").style.display =
+        "none";
+      root.querySelector("#training-plan").placeholder =
+        "Controlled reps, comfortable loads, and a steady finish.";
+      root.querySelector(
+        ".training-dashboard-week-plan .training-panel-heading > p",
+      ).textContent = "Your five workouts, recovery days, and cardio finish.";
       root.querySelector(
         "#training-warmup-complete",
       ).nextElementSibling.innerHTML =
-        "<strong>Warm-up completed</strong>5–8 min easy walking or cycling, then a light practice set on the first machine.";
+        "<strong>Warm-up completed</strong>Gentle movement and joint preparation, then the first exercise’s light warm-up set. Sunday core is planned around noon.";
     }
 
     const storageKey = root.dataset.storageKey;
@@ -532,6 +628,10 @@
           });
       }
       root.querySelectorAll(".training-set-labels").forEach((labels) => {
+        if (
+          labels.closest(".training-exercise-card")?.dataset.mode !== "strength"
+        )
+          return;
         const weightLabel = labels.children[1];
         if (weightLabel) weightLabel.textContent = `Weight (${nextUnit})`;
       });
@@ -601,12 +701,12 @@
 
     function exercisePrescription(exercise) {
       if (beginner && exercise.mode === "strength") {
-        const sets = exercise.sets ?? 2;
+        const sets = exercise.sets ?? 3;
         return {
           sets,
           reps: Array(sets).fill(exercise.reps ?? 10),
-          description:
-            "Beginner plan · 2 controlled sets · leave 3–4 good reps available. Rest 90–120 seconds. Add reps before increasing weight.",
+          weights: exercise.weights,
+          description: `${exercise.warmupFirst ? "1 light warm-up set + 3 working sets" : `${sets} working sets`} · 10–12 reps · leave 2–3 good reps available. Rest 90–120 seconds. ${exercise.note || ""}`,
         };
       }
       const week = programWeeks[cycleWeekSelect.value];
@@ -679,6 +779,12 @@
       card.dataset.exercise = name;
       card.dataset.mode = mode;
       card.dataset.role = exercise.role || "accessory";
+      card.dataset.warmupFirst = String(
+        Boolean(exercise.warmupFirst || exercise.warmup_first),
+      );
+      card.dataset.emptyBarWarmup = String(
+        Boolean(exercise.emptyBarWarmup || exercise.empty_bar_warmup),
+      );
       card.innerHTML = `
         <div class="training-exercise-heading">
           <div><span>EXERCISE</span><input class="training-exercise-name" value="${name}" aria-label="Exercise name"></div>
@@ -724,15 +830,26 @@
             : {
                 duration: exercise.duration,
                 distance: exercise.distance,
+                steps: exercise.steps,
                 rpe: exercise.rpe,
               };
         list.appendChild(
-          createSetRow(index, fields, data, {
-            emptyBar:
-              mode === "strength" &&
-              exercise.role === "compound" &&
-              index === 1,
-          }),
+          createSetRow(
+            card.dataset.warmupFirst === "true"
+              ? index === 1
+                ? "W"
+                : index - 1
+              : index,
+            fields,
+            data,
+            {
+              emptyBar:
+                mode === "strength" &&
+                (exercise.role === "compound" ||
+                  card.dataset.emptyBarWarmup === "true") &&
+                index === 1,
+            },
+          ),
         );
       }
       card.querySelector(".training-add-set").addEventListener("click", () => {
@@ -1016,13 +1133,67 @@
             Math.min(programWeekIndex, compoundTargetsByWeek.length - 1)
           ][targetKey]
         : undefined;
-      exercises.forEach((exercise) => {
+      const strengthExercises = beginner
+        ? exercises.filter((exercise) => exercise.mode === "strength")
+        : exercises;
+      strengthExercises.forEach((exercise) => {
         const prescribedExercise =
           exercise.role === "compound" && topWeight
             ? { ...exercise, weights: compoundWeightPlan(topWeight) }
             : exercise;
         exerciseContainer.appendChild(createExercise(prescribedExercise));
       });
+      if (beginner) {
+        const cardioExercises = exercises.filter(
+          (exercise) => exercise.mode !== "strength",
+        );
+        if (!cardioExercises.length) return;
+        const finish = document.createElement("section");
+        finish.className = "training-cardio-finish";
+        const heading = document.createElement("h3");
+        heading.textContent = "Cardio finish";
+        const choices = document.createElement("div");
+        choices.className = "training-input-grid";
+        const label = document.createElement("label");
+        label.textContent = "After strength";
+        const picker = document.createElement("select");
+        picker.setAttribute("aria-label", "Cardio finish");
+        const addOption = (value, text) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = text;
+          picker.appendChild(option);
+        };
+        addOption(
+          "all",
+          cardioExercises.map((exercise) => exercise.name).join(" + "),
+        );
+        if (cardioExercises.length > 1)
+          cardioExercises.forEach((exercise, index) =>
+            addOption(String(index), exercise.name),
+          );
+        addOption("none", "Skip cardio today");
+        label.appendChild(picker);
+        choices.appendChild(label);
+        const cards = document.createElement("div");
+        cards.className = "training-exercises";
+        const renderFinish = () => {
+          cards.replaceChildren();
+          const selected =
+            picker.value === "none"
+              ? []
+              : picker.value === "all"
+                ? cardioExercises
+                : [cardioExercises[Number(picker.value)]];
+          selected.forEach((exercise) =>
+            cards.appendChild(createExercise(exercise)),
+          );
+        };
+        picker.addEventListener("change", renderFinish);
+        finish.append(heading, choices, cards);
+        exerciseContainer.appendChild(finish);
+        renderFinish();
+      }
     }
 
     function loadSessionForEdit(session) {
@@ -1122,6 +1293,8 @@
       return {
         name: card.querySelector(".training-exercise-name").value,
         mode: card.dataset.mode,
+        warmup_first: card.dataset.warmupFirst === "true",
+        empty_bar_warmup: card.dataset.emptyBarWarmup === "true",
         role: card.dataset.role,
         note: card.querySelector(".training-exercise-note textarea").value,
         sets: [...card.querySelectorAll(".training-set-row")].map((row) => ({
@@ -1229,7 +1402,7 @@
         root.querySelector("#training-cycle-title").textContent =
           "Build confidence and consistency";
         root.querySelector("#training-cycle-copy").textContent =
-          "Start with two sets per exercise. Reach the top of the rep range comfortably for two sessions, then add the smallest weight increment. No max attempts. Stop if movement is painful.";
+          "Three working sets of 10–12 reps. Leg press and deadlift begin with one extra light warm-up set (W). Keep 2–3 reps available, and increase load only after reaching 12 controlled reps on all working sets. No max attempts.";
         return;
       }
       const week = programWeeks[cycleWeekSelect.value];
@@ -1243,15 +1416,17 @@
       const running = runningPlanByWeek[cycleWeekSelect.value];
       const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       weekStrength.textContent = beginner
-        ? "Mon legs · Tue chest/triceps · Wed rest · Thu back/glutes · Fri shoulders/arms · core on either weekend day. Two sets per exercise; add reps gradually."
+        ? "Mon legs · Tue chest/triceps · Wed rest · Thu back/deadlift · Fri shoulders/arms · Sat rest · Sun core around noon. Three working sets of 10–12 reps; leg press/deadlift have an extra warm-up set. Hip machine: two sets inward + two outward."
         : `Compound lifts · ${week.copy}`;
       weekRunning.textContent = beginner
-        ? `After lifting: 10–20 min comfortable walking or cycling. Optional easy stairs: start with 5 min instead of the walk. Recovery walks on rest days.${profile.target_weight_kg ? ` Body-weight goal: ${profile.target_weight_kg} kg.` : ""} No running plan.`
+        ? `Legs: no extra cardio. Chest: incline walk only. Back: stairs. Shoulders: stairs and a normal walk. Sunday: core, stairs, incline walk.${profile.target_weight_kg ? ` Body-weight goal: ${profile.target_weight_kg} kg.` : ""}`
         : `Running plan · ${running.summary}`;
       weekSchedule.replaceChildren();
       weeklySchedule.forEach((day, index) => {
         const item = document.createElement("div");
-        item.innerHTML = `<strong>${days[index]}</strong><span>AM · ${templates[day.morning].label}</span><span>PM · ${templates[day.evening].label}</span>`;
+        item.innerHTML = beginner
+          ? `<strong>${days[index]}</strong><span>${index === 0 ? `${templates.core.label} · noon` : templates[day.evening].label}</span>`
+          : `<strong>${days[index]}</strong><span>AM · ${templates[day.morning].label}</span><span>PM · ${templates[day.evening].label}</span>`;
         weekSchedule.appendChild(item);
       });
     }
@@ -1263,6 +1438,8 @@
           return {
             name: card.querySelector(".training-exercise-name").value.trim(),
             mode: card.dataset.mode,
+            warmup_first: card.dataset.warmupFirst === "true",
+            empty_bar_warmup: card.dataset.emptyBarWarmup === "true",
             note: card
               .querySelector(".training-exercise-note textarea")
               .value.trim(),
@@ -1346,8 +1523,8 @@
             0,
           );
           item.innerHTML = `
-          <time><span>${session.period === "morning" ? "AM" : "PM"}</span>${formatDate(session.date)}</time>
-          <div class="training-history-copy"><strong>${session.template_label}</strong><span>${session.cycle_week !== undefined && session.cycle_week !== null ? `Week ${session.cycle_week} · ` : ""}${session.exercises.length} exercises · ${setCount} logged sets${session.session_rpe ? ` · RPE ${session.session_rpe}` : ""}</span></div>
+          <time>${beginner ? "" : `<span>${session.period === "morning" ? "AM" : "PM"}</span>`}${formatDate(session.date)}</time>
+          <div class="training-history-copy"><strong>${session.template_label}</strong><span>${!beginner && session.cycle_week !== undefined && session.cycle_week !== null ? `Week ${session.cycle_week} · ` : ""}${session.exercises.length} exercises · ${setCount} logged sets${session.session_rpe ? ` · RPE ${session.session_rpe}` : ""}</span></div>
           <div class="training-history-metric"><strong>${Math.round(sessionVolume(session)).toLocaleString()}</strong><span>kg volume</span></div>
           <a class="training-session-link" href="/training/session/?id=${encodeURIComponent(session.id)}"><span>Open</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>`;
           historyContainer.appendChild(item);
@@ -1411,6 +1588,7 @@
         period: periodSelect.value,
         template: templateSelect.value,
         template_label: templates[templateSelect.value].label,
+        training_plan: profile.plan || "owner-strength",
         weight_unit: weightUnit,
         body_weight: numberValue(root.querySelector("#training-body-weight")),
         body_weight_unit: "kg",

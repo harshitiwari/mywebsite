@@ -103,7 +103,9 @@
       createElement(
         "p",
         "training-dashboard-date",
-        `${formatDate(session.date)} · ${session.period === "morning" ? "Morning" : "Evening"} · Week ${session.cycle_week ?? "—"}`,
+        session.training_plan === "beginner-machines"
+          ? formatDate(session.date)
+          : `${formatDate(session.date)} · ${session.period === "morning" ? "Morning" : "Evening"} · Week ${session.cycle_week ?? "—"}`,
       ),
     );
 
@@ -187,6 +189,8 @@
           details.push(`${set.duration} min`);
         if (set.distance !== null && set.distance !== undefined)
           details.push(`${set.distance} km`);
+        if (set.steps !== null && set.steps !== undefined)
+          details.push(`${set.steps} steps`);
         if (set.rpe !== null && set.rpe !== undefined)
           details.push(`RPE ${set.rpe}`);
         row.appendChild(

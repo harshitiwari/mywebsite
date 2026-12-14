@@ -86,9 +86,11 @@ Deno.serve(async (request) => {
             height_cm: profile.height_cm,
             target_weight_kg: profile.target_weight_kg,
             weekly_structure:
-              "Mon machine legs; Tue machine chest/triceps; Wed recovery; Thu back/glutes; Fri shoulders/arms; optional core on either weekend day. Comfortable walking or cycling after strength, optional easy stairs.",
+              "Mon legs: leg press warm-up + 3 working sets, leg extension, dumbbell RDL, lying leg curl, glute kickback, hip adductor/abductor (2 inward + 2 outward), calf raise. No leg-day cardio. Tue chest press, pec fly, triceps pushdown, dumbbell pullover then incline walk (no stairs). Wed rest. Thu bar warm-up + 3 working deadlift sets, lat pulldown, seated row, dumbbell row, hyperextension then stairs. Fri machine shoulder press, lateral raise, upright row, face pull, biceps curl, hammer curl, wrist curl then stairs and normal walk. Sat rest. Sun around noon: machine crunch, chair/lying leg raise, Russian twist then stairs and incline walk. No morning/evening split.",
             progression:
-              "Two controlled sets of 8–12 reps (calves/lateral raises 12–15), 3–4 reps in reserve initially, 90–120 seconds rest. Add reps first; smallest weight increment after reaching the top of the range for two sessions. Planks 15–30 seconds. No fixed kilogram prescriptions for a novice.",
+              "Three controlled working sets of 10–12 reps, 2–3 reps in reserve, 90–120 seconds rest. Leg press and deadlift have one extra warm-up set. Hip adduction/abduction has four total sets. Add reps before weight. Dumbbell loads are per hand. No max attempts. Treat profile baselines as editable historical starting references, not mandatory loads.",
+            exercise_baselines: profile.exercise_baselines || {},
+            stairs_baseline: profile.stairs_baseline || {},
             units:
               "Body weight always kg; exercise entries may be lb or kg. Respect recorded units.",
           }
