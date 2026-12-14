@@ -1,5 +1,5 @@
 (function () {
-  const templates = {
+  const baseTemplates = {
     walk: {
       label: "Light walk",
       exercises: [{ name: "Walk", mode: "cardio" }],
@@ -96,7 +96,7 @@
     },
   };
 
-  const weeklySchedule = [
+  const baseWeeklySchedule = [
     { morning: "run", evening: "rest" },
     { morning: "walk", evening: "legs" },
     { morning: "walk", evening: "chest_triceps" },
@@ -108,7 +108,7 @@
 
   // Morning supports mobility, recovery, and aerobic work only. Strength
   // templates are available exclusively in the evening session picker.
-  const templatesByPeriod = {
+  const baseTemplatesByPeriod = {
     morning: ["walk", "stretch", "run", "bike", "swim", "rest"],
     evening: [
       "legs",
@@ -297,7 +297,10 @@
     return sessions.map((session) => {
       const localDate = easternCalendarDate(session.created_at);
       const utcDate = session.created_at?.slice(0, 10);
-      return localDate && utcDate && session.date === utcDate && localDate !== utcDate
+      return localDate &&
+        utcDate &&
+        session.date === utcDate &&
+        localDate !== utcDate
         ? { ...session, date: localDate }
         : session;
     });
@@ -335,8 +338,127 @@
 
   function initDashboard() {
     const root = document.getElementById("training-dashboard");
-    if (!root || root.dataset.initialized === "true") return;
+    if (!root || !root.dataset.userId || root.dataset.initialized === "true")
+      return;
     root.dataset.initialized = "true";
+
+    const profile = root.trainingProfile || {};
+    const beginner = profile.plan === "beginner-machines";
+    const templates = structuredClone(baseTemplates);
+    const weeklySchedule = structuredClone(baseWeeklySchedule);
+    const templatesByPeriod = structuredClone(baseTemplatesByPeriod);
+    if (beginner) {
+      const lift = (name, reps = 10) => ({
+        name,
+        mode: "strength",
+        sets: 2,
+        reps,
+      });
+      const walk = {
+        name: "Post-lift walk",
+        mode: "cardio",
+        duration: 10,
+        sets: 1,
+      };
+      templates.legs = {
+        label: "Legs · Machines",
+        exercises: [
+          lift("Leg Press"),
+          lift("Seated Leg Curl"),
+          lift("Leg Extension"),
+          lift("Calf Raise", 12),
+          walk,
+        ],
+      };
+      templates.chest_triceps = {
+        label: "Chest · Triceps",
+        exercises: [
+          lift("Machine Chest Press"),
+          lift("Pec Fly · Machine"),
+          lift("Cable Triceps Pushdown"),
+          { ...walk, duration: 15 },
+        ],
+      };
+      templates.deadlift = {
+        label: "Back · Glutes",
+        exercises: [
+          lift("Lat Pulldown"),
+          lift("Seated Row · Machine"),
+          lift("Glute Drive · Machine"),
+          lift("Seated Leg Curl"),
+          walk,
+        ],
+      };
+      templates.shoulders_forearms = {
+        label: "Shoulders · Arms",
+        exercises: [
+          lift("Machine Shoulder Press"),
+          lift("Reverse Pec Deck"),
+          lift("Lateral Raise · Machine", 12),
+          lift("Cable Biceps Curl"),
+          { ...walk, duration: 15 },
+        ],
+      };
+      templates.core = {
+        label: "Core · Optional weekend",
+        exercises: [
+          lift("Dead Bug · Each Side", 6),
+          lift("Pallof Press · Each Side", 8),
+          { name: "Plank", mode: "mobility", sets: 2, duration: 0.25 },
+          { ...walk, duration: 20 },
+        ],
+      };
+      templates.stairs = {
+        label: "Stairs",
+        exercises: [
+          { name: "Stair Machine", mode: "cardio", sets: 1, duration: 5 },
+        ],
+      };
+      weeklySchedule.splice(
+        0,
+        7,
+        { morning: "walk", evening: "rest" },
+        { morning: "walk", evening: "legs" },
+        { morning: "walk", evening: "chest_triceps" },
+        { morning: "walk", evening: "rest" },
+        { morning: "walk", evening: "deadlift" },
+        { morning: "walk", evening: "shoulders_forearms" },
+        { morning: "walk", evening: "core" },
+      );
+      templatesByPeriod.morning = [
+        "walk",
+        "stretch",
+        "bike",
+        "swim",
+        "stairs",
+        "rest",
+      ];
+      templatesByPeriod.evening = [
+        "legs",
+        "chest_triceps",
+        "deadlift",
+        "shoulders_forearms",
+        "core",
+        "walk",
+        "stairs",
+        "bike",
+        "swim",
+        "stretch",
+        "rest",
+        "custom",
+      ];
+      root.querySelector("h1").textContent = profile.name
+        ? `${profile.name}’s training`
+        : "Your training";
+      root.querySelector("#training-body-weight").dataset.defaultKg = String(
+        profile.body_weight_kg || 82,
+      );
+      root.querySelector("#training-cycle-week").closest("label").hidden = true;
+      root.querySelector(
+        "#training-warmup-complete",
+      ).nextElementSibling.innerHTML =
+        "<strong>Warm-up completed</strong>5–8 min easy walking or cycling, then a light practice set on the first machine.";
+    }
 
     const storageKey = root.dataset.storageKey;
     const draftStorageKey = `${storageKey}-draft`;
@@ -397,7 +519,9 @@
       weightUnit = nextUnit;
       if (convertExisting && previousUnit !== nextUnit) {
         root
-          .querySelectorAll('.training-exercise-card[data-mode="strength"] [data-field="weight"]')
+          .querySelectorAll(
+            '.training-exercise-card[data-mode="strength"] [data-field="weight"]',
+          )
           .forEach((input) => {
             const value = numberValue(input);
             if (value !== null)
@@ -476,6 +600,15 @@
     }
 
     function exercisePrescription(exercise) {
+      if (beginner && exercise.mode === "strength") {
+        const sets = exercise.sets ?? 2;
+        return {
+          sets,
+          reps: Array(sets).fill(exercise.reps ?? 10),
+          description:
+            "Beginner plan · 2 controlled sets · leave 3–4 good reps available. Rest 90–120 seconds. Add reps before increasing weight.",
+        };
+      }
       const week = programWeeks[cycleWeekSelect.value];
       if (exercise.mode === "strength") {
         const baseScheme =
@@ -537,7 +670,8 @@
             sets: recordedSets.length,
             reps: recordedSets.map((set) => set.reps),
             weights: recordedSets.map((set) => set.weight),
-            description: "Recorded session — edit any field, then save to update it.",
+            description:
+              "Recorded session — edit any field, then save to update it.",
           }
         : exercisePrescription({ ...exercise, mode });
       const card = document.createElement("article");
@@ -624,11 +758,11 @@
       if (!exerciseName) return;
       const previous = safeRead(storageKey)
         .filter((session) => {
-        if (String(session.id) === String(editingSessionId)) return false;
-        const exercise = session.exercises?.find(
-          (item) => normalizedName(item.name) === exerciseName,
-        );
-        return Boolean(exercise);
+          if (String(session.id) === String(editingSessionId)) return false;
+          const exercise = session.exercises?.find(
+            (item) => normalizedName(item.name) === exerciseName,
+          );
+          return Boolean(exercise);
         })
         .sort(
           (a, b) =>
@@ -904,7 +1038,10 @@
       templateSelect.value = session.template;
       runTypeSelect.value = session.run_type || "easy";
       runTypeField.hidden = templateSelect.value !== "run";
-      runTypeField.classList.toggle("is-visible", templateSelect.value === "run");
+      runTypeField.classList.toggle(
+        "is-visible",
+        templateSelect.value === "run",
+      );
       bodyWeightInput.value =
         session.body_weight === null || session.body_weight === undefined
           ? ""
@@ -923,8 +1060,10 @@
         session.cooldown_completed,
       );
       root.querySelector("#training-plan").value = session.plan || "";
-      root.querySelector("#training-duration").value = session.duration_minutes ?? "";
-      root.querySelector("#training-session-rpe").value = session.session_rpe ?? "";
+      root.querySelector("#training-duration").value =
+        session.duration_minutes ?? "";
+      root.querySelector("#training-session-rpe").value =
+        session.session_rpe ?? "";
       root.querySelector("#training-notes").value = session.notes || "";
       exerciseContainer.replaceChildren();
       session.exercises.forEach((exercise) =>
@@ -939,7 +1078,8 @@
       );
       root.querySelector(".training-save-button").innerHTML =
         '<i class="fa-solid fa-pen" aria-hidden="true"></i> Update workout';
-      saveStatus.textContent = "Editing saved session. Update when you are done.";
+      saveStatus.textContent =
+        "Editing saved session. Update when you are done.";
     }
 
     function addExtraExercise() {
@@ -962,7 +1102,9 @@
 
     function readDraft() {
       try {
-        const draft = JSON.parse(localStorage.getItem(draftStorageKey) || "null");
+        const draft = JSON.parse(
+          localStorage.getItem(draftStorageKey) || "null",
+        );
         return draft?.version === 1 ? draft : null;
       } catch {
         return null;
@@ -983,8 +1125,10 @@
         role: card.dataset.role,
         note: card.querySelector(".training-exercise-note textarea").value,
         sets: [...card.querySelectorAll(".training-set-row")].map((row) => ({
-          [fields[0].key]: row.querySelector(`[data-field="${fields[0].key}"]`)?.value ?? null,
-          [fields[1].key]: row.querySelector(`[data-field="${fields[1].key}"]`)?.value ?? null,
+          [fields[0].key]:
+            row.querySelector(`[data-field="${fields[0].key}"]`)?.value ?? null,
+          [fields[1].key]:
+            row.querySelector(`[data-field="${fields[1].key}"]`)?.value ?? null,
           rpe: row.querySelector('[data-field="rpe"]')?.value ?? null,
         })),
       };
@@ -1003,14 +1147,18 @@
         body_weight_unit: "kg",
         sleep: root.querySelector("#training-sleep").value,
         readiness: root.querySelector("#training-readiness").value,
-        warmup_completed: root.querySelector("#training-warmup-complete").checked,
-        cooldown_completed: root.querySelector("#training-cooldown-complete").checked,
+        warmup_completed: root.querySelector("#training-warmup-complete")
+          .checked,
+        cooldown_completed: root.querySelector("#training-cooldown-complete")
+          .checked,
         plan: root.querySelector("#training-plan").value,
         duration: root.querySelector("#training-duration").value,
         session_rpe: root.querySelector("#training-session-rpe").value,
         notes: root.querySelector("#training-notes").value,
         run_type: runTypeSelect.value,
-        exercises: [...exerciseContainer.querySelectorAll(".training-exercise-card")].map(draftExercise),
+        exercises: [
+          ...exerciseContainer.querySelectorAll(".training-exercise-card"),
+        ].map(draftExercise),
       };
       localStorage.setItem(draftStorageKey, JSON.stringify(draft));
       setDraftStatus("Draft saved on this device", true);
@@ -1043,14 +1191,22 @@
             );
       root.querySelector("#training-sleep").value = draft.sleep ?? "";
       root.querySelector("#training-readiness").value = draft.readiness ?? "";
-      root.querySelector("#training-warmup-complete").checked = Boolean(draft.warmup_completed);
-      root.querySelector("#training-cooldown-complete").checked = Boolean(draft.cooldown_completed);
+      root.querySelector("#training-warmup-complete").checked = Boolean(
+        draft.warmup_completed,
+      );
+      root.querySelector("#training-cooldown-complete").checked = Boolean(
+        draft.cooldown_completed,
+      );
       root.querySelector("#training-plan").value = draft.plan || "";
       root.querySelector("#training-duration").value = draft.duration ?? "";
-      root.querySelector("#training-session-rpe").value = draft.session_rpe ?? "";
+      root.querySelector("#training-session-rpe").value =
+        draft.session_rpe ?? "";
       root.querySelector("#training-notes").value = draft.notes || "";
       runTypeField.hidden = templateSelect.value !== "run";
-      runTypeField.classList.toggle("is-visible", templateSelect.value === "run");
+      runTypeField.classList.toggle(
+        "is-visible",
+        templateSelect.value === "run",
+      );
       exerciseContainer.replaceChildren();
       (draft.exercises || []).forEach((exercise) => {
         exerciseContainer.appendChild(
@@ -1067,6 +1223,15 @@
     }
 
     function renderProgramFocus() {
+      if (beginner) {
+        root.querySelector("#training-cycle-kicker").textContent =
+          "BEGINNER · MACHINES";
+        root.querySelector("#training-cycle-title").textContent =
+          "Build confidence and consistency";
+        root.querySelector("#training-cycle-copy").textContent =
+          "Start with two sets per exercise. Reach the top of the rep range comfortably for two sessions, then add the smallest weight increment. No max attempts. Stop if movement is painful.";
+        return;
+      }
       const week = programWeeks[cycleWeekSelect.value];
       root.querySelector("#training-cycle-kicker").textContent = week.kicker;
       root.querySelector("#training-cycle-title").textContent = week.title;
@@ -1077,8 +1242,12 @@
       const week = programWeeks[cycleWeekSelect.value];
       const running = runningPlanByWeek[cycleWeekSelect.value];
       const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      weekStrength.textContent = `Compound lifts · ${week.copy}`;
-      weekRunning.textContent = `Running plan · ${running.summary}`;
+      weekStrength.textContent = beginner
+        ? "Mon legs · Tue chest/triceps · Wed rest · Thu back/glutes · Fri shoulders/arms · core on either weekend day. Two sets per exercise; add reps gradually."
+        : `Compound lifts · ${week.copy}`;
+      weekRunning.textContent = beginner
+        ? `After lifting: 10–20 min comfortable walking or cycling. Optional easy stairs: start with 5 min instead of the walk. Recovery walks on rest days.${profile.target_weight_kg ? ` Body-weight goal: ${profile.target_weight_kg} kg.` : ""} No running plan.`
+        : `Running plan · ${running.summary}`;
       weekSchedule.replaceChildren();
       weeklySchedule.forEach((day, index) => {
         const item = document.createElement("div");
@@ -1122,8 +1291,7 @@
           total +
           exercise.sets.reduce(
             (sum, set) =>
-              sum +
-              toKilograms(set.weight || 0, unit) * (set.reps || 0),
+              sum + toKilograms(set.weight || 0, unit) * (set.reps || 0),
             0,
           ),
         0,
@@ -1326,5 +1494,6 @@
 
   document.addEventListener("DOMContentLoaded", initDashboard);
   document.addEventListener("seamless:load", initDashboard);
+  window.addEventListener("training:account-ready", initDashboard);
   initDashboard();
 })();

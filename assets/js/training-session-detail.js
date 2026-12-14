@@ -3,9 +3,9 @@
   if (!root) return;
 
   const id = new URLSearchParams(window.location.search).get("id");
-  const storageKey = "ht-training-sessions-v1";
+  let storageKey;
   const kilogramsPerPound = 0.45359237;
-  let session = readLocalSessions().find((item) => String(item.id) === id);
+  let session;
   let displayUnit = session?.weight_unit || "lb";
 
   function readLocalSessions() {
@@ -140,7 +140,10 @@
       : "—";
     const volume = formatWeight(sessionVolumeKg(session), "kg");
     summary.append(
-      metricCard("Duration", session.duration_minutes ? `${session.duration_minutes} min` : "—"),
+      metricCard(
+        "Duration",
+        session.duration_minutes ? `${session.duration_minutes} min` : "—",
+      ),
       metricCard("Session RPE", session.session_rpe ?? "—"),
       metricCard("Body weight", bodyWeight),
       metricCard("Training volume", volume),
@@ -224,7 +227,9 @@
       config.supabasePublishableKey,
       { auth: { experimental: { passkey: true } } },
     );
-    const { data: auth, error: authError } = await withTimeout(supabase.auth.getSession());
+    const { data: auth, error: authError } = await withTimeout(
+      supabase.auth.getSession(),
+    );
     if (authError) throw authError;
     if (!auth.session) {
       renderEmpty(
@@ -232,11 +237,17 @@
       );
       return;
     }
-    const { data, error } = await withTimeout(supabase
-      .from("training_sessions")
-      .select("payload")
-      .eq("client_id", id)
-      .maybeSingle());
+    storageKey = `ht-training-sessions-v1:${auth.session.user.id}`;
+    session = readLocalSessions().find((item) => String(item.id) === id);
+    displayUnit = session?.weight_unit || displayUnit;
+    const { data, error } = await withTimeout(
+      supabase
+        .from("training_sessions")
+        .select("payload")
+        .eq("user_id", auth.session.user.id)
+        .eq("client_id", id)
+        .maybeSingle(),
+    );
     if (error) throw error;
     if (!error && data?.payload) {
       session = data.payload;
@@ -259,6 +270,8 @@
   }
 
   loadCloudSession().catch(() => {
-    renderEmpty("Could not load the session. Reload this page to retry, or return to your dashboard and sign in again.");
+    renderEmpty(
+      "Could not load the session. Reload this page to retry, or return to your dashboard and sign in again.",
+    );
   });
 })();

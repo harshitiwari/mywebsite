@@ -8,7 +8,10 @@ const root = document.getElementById("training-dashboard");
 const access = document.getElementById("training-private-access");
 const message = document.getElementById("training-private-message");
 const actions = document.getElementById("training-private-actions");
-const storageKey = root?.dataset.storageKey;
+const legacyStorageKey = root?.dataset.storageKey;
+let storageKey;
+let activeUserId;
+let currentProfile = {};
 let supabase;
 let currentSession;
 
@@ -29,13 +32,17 @@ function repairUtcSessionDates(sessions) {
   return sessions.map((session) => {
     const localDate = easternCalendarDate(session.created_at);
     const utcDate = session.created_at?.slice(0, 10);
-    return localDate && utcDate && session.date === utcDate && localDate !== utcDate
+    return localDate &&
+      utcDate &&
+      session.date === utcDate &&
+      localDate !== utcDate
       ? { ...session, date: localDate }
       : session;
   });
 }
 
 function readLocalSessions() {
+  if (!storageKey) return [];
   try {
     const sessions = JSON.parse(localStorage.getItem(storageKey) || "[]");
     if (!Array.isArray(sessions)) return [];
@@ -98,16 +105,22 @@ function appendInlineMarkdown(container, text) {
   let cursor = 0;
   for (const match of text.matchAll(pattern)) {
     if (match.index > cursor)
-      container.append(document.createTextNode(text.slice(cursor, match.index)));
+      container.append(
+        document.createTextNode(text.slice(cursor, match.index)),
+      );
     const token = match[0];
     const node = document.createElement(
       token.startsWith("**") ? "strong" : token.startsWith("`") ? "code" : "em",
     );
-    node.textContent = token.slice(token.startsWith("**") ? 2 : 1, token.startsWith("**") ? -2 : -1);
+    node.textContent = token.slice(
+      token.startsWith("**") ? 2 : 1,
+      token.startsWith("**") ? -2 : -1,
+    );
     container.appendChild(node);
     cursor = match.index + token.length;
   }
-  if (cursor < text.length) container.append(document.createTextNode(text.slice(cursor)));
+  if (cursor < text.length)
+    container.append(document.createTextNode(text.slice(cursor)));
 }
 
 function appendCoachMarkdown(container, markdown) {
@@ -216,6 +229,7 @@ async function syncLocalToCloud() {
   const sessions = readLocalSessions();
   if (!sessions.length || !currentSession) return;
   const records = sessions.map((session) => ({
+    user_id: activeUserId,
     client_id: String(session.id),
     occurred_at: session.created_at,
     payload: session,
@@ -230,6 +244,7 @@ async function syncCloudToLocal() {
   const { data, error } = await supabase
     .from("training_sessions")
     .select("client_id, payload")
+    .eq("user_id", activeUserId)
     .order("occurred_at", { ascending: false })
     .limit(200);
   if (error) throw error;
@@ -251,6 +266,7 @@ async function syncOneSession(session) {
   if (!currentSession) return;
   const { error } = await supabase.from("training_sessions").upsert(
     {
+      user_id: activeUserId,
       client_id: String(session.id),
       occurred_at: session.created_at,
       payload: session,
@@ -261,9 +277,39 @@ async function syncOneSession(session) {
 }
 
 async function showSignedIn() {
+  if (activeUserId && activeUserId !== currentSession.user.id) {
+    window.location.reload();
+    return;
+  }
+  const { data: profile, error: profileError } = await supabase.rpc(
+    "my_training_profile",
+  );
+  if (profileError && currentProfile.role !== "owner") {
+    setDashboardLocked(true);
+    message.textContent =
+      "Your private training profile needs setup. Please ask the dashboard owner to apply the member-profile database update.";
+    return;
+  }
+  currentProfile = profile || currentProfile;
+  activeUserId = currentSession.user.id;
+  storageKey = `${legacyStorageKey}:${activeUserId}`;
+  // Only the original owner may adopt this device's pre-multi-account data.
+  if (currentProfile.role === "owner" && !localStorage.getItem(storageKey)) {
+    const legacy = localStorage.getItem(legacyStorageKey);
+    if (legacy) localStorage.setItem(storageKey, legacy);
+    const draft = localStorage.getItem(`${legacyStorageKey}-draft`);
+    if (draft) localStorage.setItem(`${storageKey}-draft`, draft);
+  }
+  root.dataset.storageKey = storageKey;
+  root.dataset.userId = activeUserId;
+  root.trainingProfile = currentProfile;
+  window.dispatchEvent(new Event("training:account-ready"));
   setDashboardLocked(false);
   setStorageMessage(true);
-  setCoach(true);
+  // Enable a member's coach after deploying the profile-aware server function.
+  setCoach(
+    currentProfile.role === "owner" || config.memberCoachEnabled === true,
+  );
   message.textContent = `Signed in privately as ${currentSession.user.email}.`;
   actions.replaceChildren(
     actionButton("Enable Face ID / passkey", enablePasskey),
@@ -294,10 +340,12 @@ async function showSession() {
     showAccessDenied();
     return;
   }
+  currentProfile = { role: data[0].role };
   await showSignedIn();
 }
 
 function showSignedOut() {
+  storageKey = undefined;
   setDashboardLocked(true);
   setCoach(false);
   message.textContent =
@@ -324,7 +372,12 @@ async function askCoach() {
     response.textContent = "Write a question for your coach first.";
     return;
   }
-  renderCoachResponse(response, question, "Reviewing your recent training…", true);
+  renderCoachResponse(
+    response,
+    question,
+    "Reviewing your recent training…",
+    true,
+  );
   const { data, error } = await supabase.functions.invoke(
     config.coachFunction || "training-coach",
     { body: { question } },
@@ -344,8 +397,8 @@ async function init() {
     .getElementById("training-coach-ask")
     ?.addEventListener("click", askCoach);
   if (!isConfigured) {
-    access.classList.add("training-private-access-hidden");
-    setDashboardLocked(false);
+    setDashboardLocked(true);
+    message.textContent = "Private sign-in is not configured yet.";
     setStorageMessage(false);
     setCoach(false);
     return;
@@ -357,10 +410,16 @@ async function init() {
   currentSession = data.session;
   if (currentSession) await showSession();
   else showSignedOut();
-  supabase.auth.onAuthStateChange(async (_event, nextSession) => {
-    currentSession = nextSession;
-    if (currentSession) await showSession();
-    else showSignedOut();
+  supabase.auth.onAuthStateChange((_event, nextSession) => {
+    // Run API calls outside Supabase's auth callback lock.
+    window.setTimeout(async () => {
+      currentSession = nextSession;
+      if (currentSession) await showSession();
+      else {
+        showSignedOut();
+        if (activeUserId) window.location.reload();
+      }
+    }, 0);
   });
   window.addEventListener("training:session-saved", async (event) => {
     try {

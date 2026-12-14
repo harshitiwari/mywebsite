@@ -15,7 +15,7 @@ nav: false
   <div id="training-private-actions" class="training-private-actions"></div>
 </section>
 
-<div id="training-dashboard" class="training-dashboard" data-storage-key="ht-training-sessions-v1">
+<div id="training-dashboard" class="training-dashboard training-dashboard-locked" data-storage-key="ht-training-sessions-v1">
   <header class="training-dashboard-header">
     <div>
       <p class="training-eyebrow" id="training-privacy-label">PRIVATE · ON THIS DEVICE</p>

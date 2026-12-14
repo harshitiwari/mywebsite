@@ -33,6 +33,14 @@ To allow only selected people to use the dashboard, run `supabase/owner-access.s
 
 ## Passkey / Face ID configuration
 
+### Private member dashboards
+
+Run `supabase/member-profiles.sql` once in the Supabase SQL Editor. Add the approved email and profile privately in SQL Editor, with role **member**. Do not commit personal emails or measurements to the website repository. The public activity feed selects owners only, so member workouts stay private.
+
+Members use the same `/training/dashboard/` link. Sign in by email once, then choose **Enable Face ID / passkey** from Safari on their own phone. Each account has its own workout cache and unfinished draft. Existing legacy browser records are adopted only by the owner.
+
+Deploy the updated `training-coach` function after applying the SQL. Only then set `memberCoachEnabled: true` in `assets/js/training-cloud-config.js` to enable her profile-aware coach. Until then her logging works and her coach remains disabled, avoiding use of the owner's old training context.
+
 In Supabase, go to **Authentication → Passkeys**, enable passkey authentication, and use `harshitiwari.site` as the Relying Party ID. Add `https://harshitiwari.site` as its Relying Party Origin. Register the passkey from the deployed `https://harshitiwari.site/training/dashboard/` page, not localhost: passkeys are cryptographically tied to their website domain.
 
 ## Before publishing

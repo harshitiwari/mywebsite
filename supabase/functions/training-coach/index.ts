@@ -45,6 +45,15 @@ Deno.serve(async (request) => {
   if (userError || !userData.user)
     return new Response("Invalid sign-in", { status: 401, headers });
 
+  const { data: profile, error: profileError } = await supabase.rpc(
+    "my_training_profile",
+  );
+  if (profileError || !profile)
+    return new Response("Approved training profile required", {
+      status: 403,
+      headers,
+    });
+
   const body = await request.json().catch(() => ({}));
   const question =
     typeof body.question === "string"
@@ -68,20 +77,36 @@ Deno.serve(async (request) => {
   const input = {
     question,
     recent_sessions: sessions || [],
-    training_context: {
-      units: "The dashboard defaults to lb entry, but advice should use SI units first and may show lb in parentheses.",
-      current_block:
-        "Five-week cycle: Week 0 deload, then Weeks 1–4 at RPE 6, 7, 8, and 9–10. Compound sessions use progressive warm-up sets, a top single only outside deload, then three back-off sets of five.",
-      december_targets: {
-        squat_kg: 120,
-        deadlift_kg: 150,
-        bench_kg: 80,
-        overhead_press_kg: 55,
-        five_k_minutes: 27,
-      },
-      weekly_structure:
-        "Mon legs; Tue bench/chest/triceps; Wed run plus shoulders/forearms; Thu recovery walk plus run or bike; Fri deadlift; Sat run plus bike/swim; Sun run and rest. Running uses easy, fartlek, intervals, tempo, threshold, and long-run sessions.",
-    },
+    training_context:
+      profile.plan === "beginner-machines"
+        ? {
+            experience:
+              "Novice; machine-focused strength and walking/stairs; no running or one-rep-max testing.",
+            body_weight_kg: profile.body_weight_kg,
+            height_cm: profile.height_cm,
+            target_weight_kg: profile.target_weight_kg,
+            weekly_structure:
+              "Mon machine legs; Tue machine chest/triceps; Wed recovery; Thu back/glutes; Fri shoulders/arms; optional core on either weekend day. Comfortable walking or cycling after strength, optional easy stairs.",
+            progression:
+              "Two controlled sets of 8–12 reps (calves/lateral raises 12–15), 3–4 reps in reserve initially, 90–120 seconds rest. Add reps first; smallest weight increment after reaching the top of the range for two sessions. Planks 15–30 seconds. No fixed kilogram prescriptions for a novice.",
+            units:
+              "Body weight always kg; exercise entries may be lb or kg. Respect recorded units.",
+          }
+        : {
+            units:
+              "The dashboard defaults to lb entry, but advice should use SI units first and may show lb in parentheses.",
+            current_block:
+              "Five-week cycle: Week 0 deload, then Weeks 1–4 at RPE 6, 7, 8, and 9–10. Compound sessions use progressive warm-up sets, a top single only outside deload, then three back-off sets of five.",
+            december_targets: {
+              squat_kg: 120,
+              deadlift_kg: 150,
+              bench_kg: 80,
+              overhead_press_kg: 55,
+              five_k_minutes: 27,
+            },
+            weekly_structure:
+              "Mon legs; Tue bench/chest/triceps; Wed run plus shoulders/forearms; Thu recovery walk plus run or bike; Fri deadlift; Sat run plus bike/swim; Sun run and rest. Running uses easy, fartlek, intervals, tempo, threshold, and long-run sessions.",
+          },
     safety:
       "Give general training guidance only. Do not diagnose injury, prescribe medical treatment, or encourage max attempts when fatigue or pain is mentioned.",
   };
@@ -115,8 +140,5 @@ Deno.serve(async (request) => {
   }
   const result = await groqResponse.json();
   const answer = String(result.choices?.[0]?.message?.content || "").trim();
-  return Response.json(
-    { answer: answer || "No coach response." },
-    { headers },
-  );
+  return Response.json({ answer: answer || "No coach response." }, { headers });
 });
