@@ -25,7 +25,7 @@
       exercises: [
         { name: "ATG Back Squat", mode: "strength", role: "compound" },
         {
-          name: "Bulgarian Split Squat / Dumbbell Lunge",
+          name: "Dumbbell Lunge",
           mode: "strength",
           sets: 2,
           reps: 10,
@@ -34,8 +34,11 @@
         { name: "Leg Extension · Quads", mode: "strength" },
         { name: "Leg Curl · Hamstrings", mode: "strength" },
         {
-          name: "Hip Abductor + Adductor / Weighted Glute Bridge",
+          name: "Hip Adductor + Abductor · Machine",
           mode: "strength",
+          sets: 4,
+          reps: 12,
+          note: "Sets 1–2 inward (adduction); sets 3–4 outward (abduction). Use the seated machines.",
         },
         { name: "Calf Raise", mode: "strength" },
       ],
@@ -865,12 +868,25 @@
       const summary = card.querySelector(".training-previous-exercise");
       summary.textContent = "";
       summary.hidden = true;
-      const normalizedName = (value) =>
-        String(value || "")
+      const normalizedName = (value) => {
+        const normalized = String(value || "")
           .toLowerCase()
           .replace(/dumbell/g, "dumbbell")
           .replace(/[^a-z0-9]+/g, " ")
           .trim();
+        // Old combined labels described alternatives; the owner confirmed
+        // those records were lunges and the seated hip machines.
+        if (normalized === "bulgarian split squat dumbbell lunge")
+          return "dumbbell lunge";
+        if (
+          [
+            "hip abductor adductor weighted glute bridge",
+            "hip adductor abductor machine",
+          ].includes(normalized)
+        )
+          return "hip adductor abductor machine";
+        return normalized;
+      };
       const exerciseName = normalizedName(name);
       if (!exerciseName) return;
       const previous = safeRead(storageKey)

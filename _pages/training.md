@@ -84,7 +84,7 @@ nav: false
   <div class="training-strength-grid">
     <article>
       <span>MONDAY · LEGS</span><h3>ATG squat</h3>
-      <ul><li>Bulgarian split squat or dumbbell lunge · 2 × 10 / leg</li><li>Leg extension · quads · 3 × 10–12</li><li>Leg curl · hamstrings · 3 × 10–12</li><li>Hip abductor + adductor or weighted glute bridge · 3 × 10–12</li><li>Calf raise · 3 × 10–12</li></ul>
+      <ul><li>Dumbbell lunge · 2 × 10 / leg</li><li>Leg extension · quads · 3 × 10–12</li><li>Leg curl · hamstrings · 3 × 10–12</li><li>Seated hip machines · 4 × 10–12 total: 2 inward (adduction), then 2 outward (abduction)</li><li>Calf raise · 3 × 10–12</li></ul>
     </article>
     <article>
       <span>TUESDAY · PUSH</span><h3>Bench press</h3>
