@@ -90,7 +90,7 @@ nav: false
           </select>
         </label>
         <label>Body weight <span>kg</span>
-          <input id="training-body-weight" name="body_weight" type="number" min="40" max="440" step="0.1" inputmode="decimal" data-default-kg="82">
+          <input id="training-body-weight" name="body_weight" type="number" min="40" max="440" step="0.1" inputmode="decimal" data-default-kg="78">
         </label>
         <label>Sleep <span>hours</span>
           <input id="training-sleep" name="sleep" type="number" min="0" max="16" step="0.25" inputmode="decimal" placeholder="7.25">

@@ -65,17 +65,12 @@
           mode: "strength",
           role: "compound",
         },
-        {
-          name: "Seated Dumbbell Press",
-          mode: "strength",
-          baseline: "16 kg per hand × 10 easy",
-        },
-        { name: "Lateral Raise", mode: "strength" },
+        { name: "Lateral Raise · Machine", mode: "strength" },
         { name: "Cable Upright Row", mode: "strength" },
-        { name: "Seated Rear-Delt Fly · Machine", mode: "strength" },
+        { name: "Cable Face Pull", mode: "strength" },
         { name: "Reverse Cable Curl", mode: "strength" },
-        { name: "Hammer Curl", mode: "strength" },
-        { name: "Wrist Curl", mode: "strength" },
+        { name: "Hammer Curl", mode: "strength", sets: 2 },
+        { name: "Wrist Curl", mode: "strength", sets: 2 },
       ],
     },
     deadlift: {
@@ -83,8 +78,8 @@
       exercises: [
         { name: "Deadlift", mode: "strength", role: "compound" },
         { name: "Lat Pulldown", mode: "strength" },
-        { name: "Seated Cable Row / Machine Row", mode: "strength" },
-        { name: "Dumbbell Row", mode: "strength" },
+        { name: "Seated Cable Row / Machine Row", mode: "strength", sets: 2 },
+        { name: "Dumbbell Row", mode: "strength", sets: 2 },
         { name: "Weighted Back Extension · Hyperextension", mode: "strength" },
         { name: "Shrug · Optional", mode: "strength", sets: 3, reps: 10 },
       ],
@@ -674,9 +669,45 @@
       "en-US",
       { weekday: "long", month: "long", day: "numeric" },
     ).format(today);
-    bodyWeightInput.value = displayWeight(
-      Number(bodyWeightInput.dataset.defaultKg || 82),
-    );
+    let bodyWeightTouched = false;
+    bodyWeightInput.addEventListener("input", () => {
+      bodyWeightTouched = true;
+    });
+    function latestBodyWeight() {
+      const latest = safeRead(storageKey)
+        .filter(
+          (session) =>
+            Number(session.body_weight) > 0 &&
+            (beginner || session.date >= "2026-12-14"),
+        )
+        .sort(
+          (a, b) =>
+            String(b.date).localeCompare(String(a.date)) ||
+            String(b.created_at || "").localeCompare(
+              String(a.created_at || ""),
+            ),
+        )[0];
+      return latest
+        ? toKilograms(
+            Number(latest.body_weight),
+            latest.body_weight_unit || latest.weight_unit || "kg",
+          )
+        : beginner
+          ? Number(bodyWeightInput.dataset.defaultKg || 74)
+          : 78;
+    }
+    bodyWeightInput.value = displayWeight(latestBodyWeight());
+    const todayInNewYork = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(today);
+    const todaysLegPlan = !beginner && todayInNewYork === "2026-12-14";
+    if (todaysLegPlan && !editingSessionId) {
+      periodSelect.value = "evening";
+      populateTemplateOptions("evening", "legs");
+    }
 
     function createSetRow(setNumber, fields, data = {}, options = {}) {
       const row = document.createElement("div");
@@ -703,6 +734,7 @@
     }
 
     function exercisePrescription(exercise) {
+      if (exercise.todayPlan) return exercise.todayPlan;
       if (beginner && exercise.mode === "strength") {
         const sets = exercise.sets ?? 3;
         return {
@@ -868,40 +900,10 @@
       const summary = card.querySelector(".training-previous-exercise");
       summary.textContent = "";
       summary.hidden = true;
-      const normalizedName = (value) => {
-        const normalized = String(value || "")
-          .toLowerCase()
-          .replace(/dumbell/g, "dumbbell")
-          .replace(/[^a-z0-9]+/g, " ")
-          .trim();
-        // Old combined labels described alternatives; the owner confirmed
-        // those records were lunges and the seated hip machines.
-        if (normalized === "bulgarian split squat dumbbell lunge")
-          return "dumbbell lunge";
-        if (
-          [
-            "hip abductor adductor weighted glute bridge",
-            "hip adductor abductor machine",
-          ].includes(normalized)
-        )
-          return "hip adductor abductor machine";
-        return normalized;
-      };
+      const normalizedName = normalizeExerciseName;
       const exerciseName = normalizedName(name);
       if (!exerciseName) return;
-      const previous = safeRead(storageKey)
-        .filter((session) => {
-          if (String(session.id) === String(editingSessionId)) return false;
-          const exercise = session.exercises?.find(
-            (item) => normalizedName(item.name) === exerciseName,
-          );
-          return Boolean(exercise);
-        })
-        .sort(
-          (a, b) =>
-            new Date(b.updated_at || b.created_at).getTime() -
-            new Date(a.updated_at || a.created_at).getTime(),
-        )[0];
+      const previous = previousExerciseSession(name);
       if (!previous) return;
       const exercise = previous.exercises.find(
         (item) => normalizedName(item.name) === exerciseName,
@@ -937,6 +939,62 @@
         summary.appendChild(note);
       }
       summary.hidden = false;
+    }
+
+    function normalizeExerciseName(value) {
+      const normalized = String(value || "")
+        .toLowerCase()
+        .replace(/dumbell/g, "dumbbell")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+      // Old combined labels described alternatives; the owner confirmed
+      // those records were lunges and the seated hip machines.
+      if (normalized === "bulgarian split squat dumbbell lunge")
+        return "dumbbell lunge";
+      if (
+        [
+          "hip abductor adductor weighted glute bridge",
+          "hip adductor abductor machine",
+        ].includes(normalized)
+      )
+        return "hip adductor abductor machine";
+      return normalized;
+    }
+
+    function previousExerciseSession(name) {
+      const exerciseName = normalizeExerciseName(name);
+      return safeRead(storageKey)
+        .filter((session) => {
+          if (String(session.id) === String(editingSessionId)) return false;
+          const exercise = session.exercises?.find(
+            (item) => normalizeExerciseName(item.name) === exerciseName,
+          );
+          return Boolean(exercise);
+        })
+        .sort(
+          (a, b) =>
+            new Date(b.updated_at || b.created_at).getTime() -
+            new Date(a.updated_at || a.created_at).getTime(),
+        )[0];
+    }
+
+    /* Historical loads are suggestions, never completed readings or RPE. */
+    function accessoryWeights(exercise) {
+      const previous = previousExerciseSession(exercise.name);
+      if (!previous) return exercise;
+      const last = previous.exercises.find(
+        (item) =>
+          normalizeExerciseName(item.name) ===
+          normalizeExerciseName(exercise.name),
+      );
+      return {
+        ...exercise,
+        weights: (last.sets || []).map((set) =>
+          set.weight == null
+            ? undefined
+            : toKilograms(Number(set.weight), previous.weight_unit || "kg"),
+        ),
+      };
     }
 
     function refreshPreviousExerciseSummaries() {
@@ -1153,10 +1211,45 @@
         ? exercises.filter((exercise) => exercise.mode === "strength")
         : exercises;
       strengthExercises.forEach((exercise) => {
-        const prescribedExercise =
+        let prescribedExercise =
           exercise.role === "compound" && topWeight
             ? { ...exercise, weights: compoundWeightPlan(topWeight) }
             : exercise;
+        if (
+          !beginner &&
+          exercise.mode === "strength" &&
+          exercise.role !== "compound"
+        )
+          prescribedExercise = accessoryWeights(exercise);
+        if (
+          todaysLegPlan &&
+          templateSelect.value === "legs" &&
+          exercise.role === "compound"
+        ) {
+          prescribedExercise = {
+            ...exercise,
+            todayPlan: {
+              sets: 10,
+              reps: [10, 5, 3, 1, 1, 1, 1, 5, 5, 5],
+              weights: [
+                undefined,
+                95,
+                135,
+                165,
+                185,
+                205,
+                225,
+                185,
+                185,
+                185,
+              ].map((value) =>
+                value === undefined ? undefined : toKilograms(value, "lb"),
+              ),
+              description:
+                "December 14 plan · bar × 10; 95 lb × 5; 135 lb × 3; singles at 165, 185, 205, then up to 225 lb; back-off 185 lb × 5 × 3. Top single is optional: reduce or stop if form or readiness is off.",
+            },
+          };
+        }
         exerciseContainer.appendChild(createExercise(prescribedExercise));
       });
       if (beginner) {
@@ -1355,6 +1448,7 @@
 
     function scheduleDraft() {
       if (restoringDraft || editingSessionId) return;
+      form.dataset.touched = "true";
       window.clearTimeout(draftTimer);
       draftTimer = window.setTimeout(writeDraft, 450);
     }
@@ -1672,6 +1766,27 @@
         safeRead(storageKey).find((session) => session.id === editingSessionId),
       );
     else restoreDraft(readDraft());
+    if (todaysLegPlan && !editingSessionId) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-sm btn-outline-primary";
+      button.textContent = "Load today’s leg plan · 225 lb top single";
+      button.addEventListener("click", () => {
+        if (
+          readDraft() &&
+          !window.confirm(
+            "Replace the exercise fields in your unsaved draft with today’s leg plan?",
+          )
+        )
+          return;
+        periodSelect.value = "evening";
+        populateTemplateOptions("evening", "legs");
+        renderTemplate();
+        bodyWeightInput.value = displayWeight(latestBodyWeight());
+        scheduleDraft();
+      });
+      exerciseContainer.before(button);
+    }
     renderHistory();
     window.addEventListener("training:cloud-synced", () => {
       if (editingSessionId && !editSessionLoaded) {
@@ -1683,6 +1798,10 @@
       }
       renderHistory();
       refreshPreviousExerciseSummaries();
+      if (!editingSessionId && !bodyWeightTouched && !readDraft())
+        bodyWeightInput.value = displayWeight(latestBodyWeight());
+      if (!editingSessionId && !readDraft() && !form.dataset.touched)
+        renderTemplate();
     });
   }
 

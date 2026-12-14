@@ -34,7 +34,7 @@ nav: false
     <h2>A week with a clear rhythm.</h2>
   </div>
   <div class="training-week-grid">
-    <article class="training-day-row"><time>MON</time><div><small>AM</small><strong>Light walk + stretch</strong><span>Easy movement · mobility</span></div><div><small>PM</small><strong>Legs</strong><span>Squat · leg press · curls · calves</span></div></article>
+    <article class="training-day-row"><time>MON</time><div><small>AM</small><strong>Light walk + stretch</strong><span>Easy movement · mobility</span></div><div><small>PM</small><strong>Legs</strong><span>Squat · lunges · extensions · curls · hip machines · calves</span></div></article>
     <article class="training-day-row"><time>TUE</time><div><small>AM</small><strong>Walk</strong><span>Light recovery pace</span></div><div><small>PM</small><strong>Bench + chest + triceps</strong><span>Pressing strength · hypertrophy</span></div></article>
     <article class="training-day-row"><time>WED</time><div><small>AM</small><strong>Run</strong><span>Aerobic or quality session</span></div><div><small>PM</small><strong>Shoulders + forearms</strong><span>Shoulder press · raises · grip</span></div></article>
     <article class="training-day-row"><time>THU</time><div><small>AM</small><strong>Walk</strong><span>Light recovery pace</span></div><div><small>PM</small><strong>Run or bike</strong><span>Choose by recovery and weather</span></div></article>
@@ -92,11 +92,11 @@ nav: false
     </article>
     <article>
       <span>WEDNESDAY · SHOULDERS</span><h3>Overhead press</h3>
-      <ul><li>Seated dumbbell press · 16 kg / hand baseline · 3 × 10–12</li><li>Lateral raise · 3 × 10–12</li><li>Cable upright row · 3 × 10–12</li><li>Seated rear-delt fly machine · 3 × 10–12</li><li>Reverse cable curl, hammer curl, wrist curl · 3 × 10–12 each</li></ul>
+      <ul><li>Lateral raise machine · 3 × 10–12</li><li>Cable upright row · 3 × 10–12</li><li>Cable face pull · 3 × 10–12</li><li>Reverse cable curl · 3 × 10–12</li><li>Hammer curl and wrist curl · 2 × 10 each</li></ul>
     </article>
     <article>
       <span>FRIDAY · PULL</span><h3>Deadlift</h3>
-      <ul><li>Lat pulldown · 3 × 10–12</li><li>Seated cable row or machine row · 3 × 10–12</li><li>Dumbbell row · 3 × 10–12</li><li>Weighted back extension / hyperextension · 3 × 10–12</li><li>Shrugs · 3 × 10–12 if recovery is good</li></ul>
+      <ul><li>Lat pulldown · 3 × 10–12</li><li>Seated cable row or machine row · 2 × 10</li><li>Dumbbell row · 2 × 10</li><li>Weighted back extension / hyperextension · 3 × 10–12</li><li>Shrugs · 3 × 10–12 if recovery is good</li></ul>
     </article>
   </div>
 </section>
